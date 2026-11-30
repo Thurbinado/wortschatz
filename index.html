@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Wortschatz">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png?v=6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=6">
 <title>Wortschatz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -616,10 +616,12 @@ function doCheck(){const it=cur();if(L.fb)return;
   if(ok&&w.a&&!tArt){ok=false;sol='Faltou o artigo: '+sol}else if(ok&&w.a&&tArt!==w.a){ok=false;sol='Palavra certa, artigo errado: '+sol}else if(ok&&!exact)sol='Atenção à grafia: '+sol;say(full(w));check(ok,sol)}}
 /* --- fala: tocar para começar, tocar para terminar, correção palavra por palavra --- */
 let rec=null,recBuf='',recDone=true,recT=null;
+function audioMode(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+audioMode('playback');
 function scoreSpeech(text,target){const hw=toks(norm(text)).map(fold);const chips=toks(target).map(t=>{const n=fold(t);const ok=!!n&&hw.some(h=>h===n||(n.length>4&&sim(h,n)>=.75));return{w:t.replace(/[.,!?]/g,''),ok}});const ws=chips.filter(c=>c.ok).length/Math.max(1,chips.length);return{chips,score:Math.round(Math.max(ws,sim(text,target))*100)}}
-function killMic(){clearTimeout(recT);recDone=true;try{if(rec)rec.abort()}catch(e){}rec=null;try{if(dict&&L&&L.spk&&L.spk.st==='listening')dict.stop()}catch(e){}}
+function killMic(){clearTimeout(recT);recDone=true;audioMode('playback');try{if(rec)rec.abort()}catch(e){}rec=null;try{if(dict&&L&&L.spk&&L.spk.st==='listening')dict.stop()}catch(e){}}
 function micTap(){const s=L.spk;if(s.st==='listening')return stopMic();if(s.st==='proc')return;startMic()}
-function startMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;recBuf='';recDone=false;L.spk.live='';L.spk.msg='';L.spk.chips=null;
+function startMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;audioMode('play-and-record');recBuf='';recDone=false;L.spk.live='';L.spk.msg='';L.spk.chips=null;
  if(SR&&!srBlocked){try{rec=new SR();rec.lang=COURSE.lang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
   rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';recBuf=t.trim();L.spk.live=recBuf;const el=document.getElementById('live');if(el)el.textContent=recBuf};
   rec.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error))srBlocked=true};
@@ -628,7 +630,7 @@ function startMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
  if(dict){let p;try{p=dict.start()}catch(e){L.spk.st='none';render();return}L.spk.st='listening';render();Promise.resolve(p).catch(err=>{if(err&&err.code==='not_granted'){L.spk.st='none';render()}});clearTimeout(recT);recT=setTimeout(stopMic,15000);return}
  L.spk.st='none';render()}
 function stopMic(){if(!L||L.spk.st!=='listening')return;L.spk.st='proc';render();clearTimeout(recT);try{if(rec)rec.stop();else if(dict)dict.stop()}catch(e){}recT=setTimeout(finishMic,2500)}
-function finishMic(){if(recDone||!L||!L.spk||(L.spk.st!=='listening'&&L.spk.st!=='proc'))return;recDone=true;clearTimeout(recT);try{if(rec)rec.abort()}catch(e){}rec=null;const it=cur();if(!it||it.t!=='speak')return;const text=recBuf.trim();const s=L.spk;s.tries++;
+function finishMic(){if(recDone||!L||!L.spk||(L.spk.st!=='listening'&&L.spk.st!=='proc'))return;recDone=true;setTimeout(()=>audioMode('playback'),300);clearTimeout(recT);try{if(rec)rec.abort()}catch(e){}rec=null;const it=cur();if(!it||it.t!=='speak')return;const text=recBuf.trim();const s=L.spk;s.tries++;
  if(!text){s.fails=(s.fails||0)+1;s.chips=null;s.st=(srBlocked&&!dict)||s.fails>=2?'none':'idle';s.msg='Não captei sua voz. Toque no microfone, fale a frase e toque de novo ao terminar.';render();return}
  const r=scoreSpeech(text,it.s.d);s.st='idle';s.heard=text;s.chips=r.chips;s.score=r.score;
  if(r.score>=70){L.fb=null;check(true,`<div class="wchips l">${r.chips.map(c=>`<span class="wc ${c.ok?'g':'r'}">${esc(c.w)}</span>`).join('')}</div><span class="sm">Pronúncia: ${r.score}%</span>`)}
